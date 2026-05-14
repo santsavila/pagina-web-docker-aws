@@ -1,4 +1,6 @@
 <?php
+session_start();
+
 $host = "mysql";
 $user = "root";
 $password = "root123";
@@ -14,10 +16,57 @@ if ($conn->connect_error) {
     $error_conexion = $conn->connect_error;
 }
 
+$mensaje = "";
+$error = "";
+
+// Cerrar sesión
+if (isset($_GET["logout"])) {
+    session_destroy();
+    header("Location: index.php");
+    exit;
+}
+
+// Login simple
+if (isset($_POST["login"])) {
+    $usuario = $_POST["usuario"];
+    $clave = $_POST["clave"];
+
+    if ($usuario === "admin" && $clave === "admin123") {
+        $_SESSION["login"] = true;
+        $_SESSION["usuario"] = "Administrador";
+        header("Location: index.php");
+        exit;
+    } else {
+        $error = "Usuario o contraseña incorrectos.";
+    }
+}
+
+// Crear usuario en la base de datos
+if (isset($_POST["crear_usuario"]) && isset($_SESSION["login"]) && $conexion_ok) {
+    $nombre = trim($_POST["nombre"]);
+    $correo = trim($_POST["correo"]);
+
+    if ($nombre != "" && $correo != "") {
+        $stmt = $conn->prepare("INSERT INTO usuarios (nombre, correo) VALUES (?, ?)");
+        $stmt->bind_param("ss", $nombre, $correo);
+
+        if ($stmt->execute()) {
+            $mensaje = "Usuario creado correctamente.";
+        } else {
+            $error = "No se pudo crear el usuario.";
+        }
+
+        $stmt->close();
+    } else {
+        $error = "Debe llenar todos los campos.";
+    }
+}
+
+// Obtener usuarios
 $usuarios = [];
 
-if ($conexion_ok) {
-    $resultado = $conn->query("SELECT * FROM usuarios");
+if ($conexion_ok && isset($_SESSION["login"])) {
+    $resultado = $conn->query("SELECT * FROM usuarios ORDER BY id DESC");
 
     if ($resultado) {
         while ($fila = $resultado->fetch_assoc()) {
@@ -31,8 +80,8 @@ if ($conexion_ok) {
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <title>Sistema Web Docker AWS</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Proyecto Docker AWS</title>
 
     <style>
         * {
@@ -49,45 +98,104 @@ if ($conexion_ok) {
         header {
             background: linear-gradient(135deg, #0f172a, #1d4ed8);
             color: white;
-            padding: 45px 20px;
+            padding: 35px 20px;
             text-align: center;
         }
 
         header h1 {
             margin: 0;
-            font-size: 38px;
+            font-size: 34px;
         }
 
         header p {
-            margin-top: 12px;
-            font-size: 18px;
+            margin-top: 10px;
             color: #dbeafe;
+            font-size: 17px;
         }
 
         .contenedor {
             max-width: 1100px;
-            margin: -30px auto 40px;
+            margin: 35px auto;
             padding: 20px;
+        }
+
+        .login-box {
+            max-width: 420px;
+            margin: 50px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.10);
+        }
+
+        .login-box h2 {
+            margin-top: 0;
+            color: #1d4ed8;
+            text-align: center;
         }
 
         .grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            margin-bottom: 25px;
+            grid-template-columns: 1fr 2fr;
+            gap: 25px;
         }
 
         .card {
             background: white;
-            border-radius: 14px;
             padding: 25px;
+            border-radius: 16px;
             box-shadow: 0 8px 25px rgba(0,0,0,0.08);
         }
 
         .card h2 {
             margin-top: 0;
             color: #1d4ed8;
-            font-size: 22px;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 6px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        button, .boton {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 12px 18px;
+            background: #1d4ed8;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .boton.salir {
+            background: #991b1b;
+        }
+
+        .boton.oscuro {
+            background: #0f172a;
+        }
+
+        .top-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
         }
 
         .estado {
@@ -108,17 +216,17 @@ if ($conexion_ok) {
             color: #991b1b;
         }
 
-        .tabla-card {
-            background: white;
-            border-radius: 14px;
-            padding: 25px;
-            box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+        .alerta {
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-weight: bold;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 18px;
+            margin-top: 15px;
             overflow: hidden;
             border-radius: 10px;
         }
@@ -139,39 +247,19 @@ if ($conexion_ok) {
             background: #f8fafc;
         }
 
-        .botones {
-            margin-top: 25px;
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .boton {
-            text-decoration: none;
-            padding: 12px 18px;
-            border-radius: 8px;
-            background: #1d4ed8;
-            color: white;
-            font-weight: bold;
-        }
-
-        .boton.secundario {
-            background: #0f172a;
-        }
-
         footer {
             text-align: center;
             padding: 25px;
             color: #64748b;
         }
 
-        @media (max-width: 800px) {
+        @media (max-width: 850px) {
             .grid {
                 grid-template-columns: 1fr;
             }
 
             header h1 {
-                font-size: 28px;
+                font-size: 27px;
             }
         }
     </style>
@@ -180,79 +268,125 @@ if ($conexion_ok) {
 <body>
 
 <header>
-    <h1>Proyecto Web Dockerizado en AWS</h1>
-    <p>Aplicación PHP conectada a MySQL y administrada con phpMyAdmin</p>
+    <h1>Sistema Web Dockerizado en AWS</h1>
+    <p>PHP + MySQL + phpMyAdmin + Docker Compose en una instancia EC2</p>
 </header>
 
-<main class="contenedor">
+<?php if (!isset($_SESSION["login"])) { ?>
 
-    <section class="grid">
-        <div class="card">
-            <h2>Servidor Web</h2>
-            <p>La página está corriendo dentro de un contenedor Docker con PHP y Apache.</p>
-            <span class="estado ok">Activo</span>
-        </div>
+    <div class="login-box">
+        <h2>Iniciar sesión</h2>
+        <p>Ingrese al sistema para ver y crear usuarios en la base de datos.</p>
 
-        <div class="card">
-            <h2>Base de Datos</h2>
-            <p>La aplicación se conecta a MySQL usando la red interna de Docker Compose.</p>
-
-            <?php if ($conexion_ok) { ?>
-                <span class="estado ok">Conectada</span>
-            <?php } else { ?>
-                <span class="estado error">Error</span>
-            <?php } ?>
-        </div>
-
-        <div class="card">
-            <h2>Administración</h2>
-            <p>phpMyAdmin permite administrar la base de datos desde una interfaz gráfica.</p>
-            <span class="estado ok">phpMyAdmin</span>
-        </div>
-    </section>
-
-    <section class="tabla-card">
-        <h2>Usuarios registrados</h2>
-        <p>Estos datos vienen directamente desde la tabla <strong>usuarios</strong> en MySQL.</p>
-
-        <?php if (!$conexion_ok) { ?>
-
-            <p class="estado error">Error de conexión: <?php echo $error_conexion; ?></p>
-
-        <?php } else { ?>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Nombre</th>
-                        <th>Correo</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    <?php foreach ($usuarios as $usuario) { ?>
-                        <tr>
-                            <td><?php echo $usuario["id"]; ?></td>
-                            <td><?php echo $usuario["nombre"]; ?></td>
-                            <td><?php echo $usuario["correo"]; ?></td>
-                        </tr>
-                    <?php } ?>
-                </tbody>
-            </table>
-
+        <?php if ($error != "") { ?>
+            <div class="alerta error"><?php echo $error; ?></div>
         <?php } ?>
 
-        <div class="botones">
-            <a class="boton" href="/">Actualizar página</a>
-            <a class="boton secundario" href="http://localhost:8080" target="_blank">Abrir phpMyAdmin</a>
-        </div>
-    </section>
+        <form method="POST">
+            <label>Usuario</label>
+            <input type="text" name="usuario" placeholder="admin" required>
 
-</main>
+            <label>Contraseña</label>
+            <input type="password" name="clave" placeholder="admin123" required>
+
+            <button type="submit" name="login">Entrar al sistema</button>
+        </form>
+
+        <p style="margin-top: 20px; color: #64748b;">
+            Usuario de prueba: <strong>admin</strong><br>
+            Contraseña: <strong>admin123</strong>
+        </p>
+    </div>
+
+<?php } else { ?>
+
+    <main class="contenedor">
+
+        <div class="top-panel">
+            <div>
+                <h2>Panel de administración</h2>
+                <p>Bienvenido, <?php echo $_SESSION["usuario"]; ?>.</p>
+            </div>
+
+            <div>
+                <?php if ($conexion_ok) { ?>
+                    <span class="estado ok">Base de datos conectada</span>
+                <?php } else { ?>
+                    <span class="estado error">Error de conexión</span>
+                <?php } ?>
+
+                <a class="boton salir" href="index.php?logout=1">Cerrar sesión</a>
+            </div>
+        </div>
+
+        <?php if ($mensaje != "") { ?>
+            <div class="alerta ok"><?php echo $mensaje; ?></div>
+        <?php } ?>
+
+        <?php if ($error != "") { ?>
+            <div class="alerta error"><?php echo $error; ?></div>
+        <?php } ?>
+
+        <?php if (!$conexion_ok) { ?>
+            <div class="alerta error">
+                Error de conexión: <?php echo $error_conexion; ?>
+            </div>
+        <?php } ?>
+
+        <section class="grid">
+
+            <div class="card">
+                <h2>Crear usuario</h2>
+                <p>Este formulario inserta datos directamente en la tabla <strong>usuarios</strong> de MySQL.</p>
+
+                <form method="POST">
+                    <label>Nombre</label>
+                    <input type="text" name="nombre" placeholder="Ejemplo: Juan Pérez" required>
+
+                    <label>Correo</label>
+                    <input type="email" name="correo" placeholder="ejemplo@email.com" required>
+
+                    <button type="submit" name="crear_usuario">Guardar usuario</button>
+                </form>
+
+                <a class="boton oscuro" href="http://localhost:8080" target="_blank">
+                    Abrir phpMyAdmin
+                </a>
+            </div>
+
+            <div class="card">
+                <h2>Usuarios registrados</h2>
+                <p>Listado cargado desde la base de datos MySQL.</p>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Correo</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <?php foreach ($usuarios as $usuario) { ?>
+                            <tr>
+                                <td><?php echo $usuario["id"]; ?></td>
+                                <td><?php echo htmlspecialchars($usuario["nombre"]); ?></td>
+                                <td><?php echo htmlspecialchars($usuario["correo"]); ?></td>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+
+<?php } ?>
 
 <footer>
-    Proyecto desplegado en AWS EC2 usando Docker Compose.
+    Proyecto ejecutado en AWS EC2 usando Docker, PHP, MySQL y phpMyAdmin.
 </footer>
 
 </body>
